@@ -1,8 +1,13 @@
+![A 16 GB graphics card booked by two jobs while two more wait in order of priority](docs/result.png)
+
 # llm-rig
 
-[![tests](https://github.com/decentralizeallengineering/llm-rig/actions/workflows/tests.yml/badge.svg)](https://github.com/decentralizeallengineering/llm-rig/actions/workflows/tests.yml) ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
+**Local model servers at home, without the fights.** Virtual machines with GPU pass-through, and the tools around them: hand-off, bookings, queues, rollout, heat.
 
-Shell and Python tools for running local LLM servers inside libvirt VMs, optionally with a GPU passed through.
+[![tests](https://github.com/decentralizeallengineering/llm-rig/actions/workflows/tests.yml/badge.svg)](https://github.com/decentralizeallengineering/llm-rig/actions) [![release](https://img.shields.io/github/v/release/decentralizeallengineering/llm-rig?color=1C2A4C)](https://github.com/decentralizeallengineering/llm-rig/releases) [![python](https://img.shields.io/badge/python-3.9%2B-1C2A4C)](https://github.com/decentralizeallengineering/llm-rig#readme) [![license](https://img.shields.io/badge/license-Apache--2.0-1C2A4C)](LICENSE)
+
+## How it works
+
 Keeping the model server in a VM isolates drivers and weights from the host, lets you pin CPUs, and makes a rig easy to rebuild.
 
 The tools read all VM names, addresses, sizes and model files from one config file. No model is bundled or named.
