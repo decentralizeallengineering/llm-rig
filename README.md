@@ -7,6 +7,21 @@ Keeping the model server in a VM isolates drivers and weights from the host, let
 
 The tools read all VM names, addresses, sizes and model files from one config file. No model is bundled or named.
 
+## The rest of the rig
+
+Each folder is a separate tool with its own README and tests. Take only what you need.
+
+| folder | what it does |
+|---|---|
+| [`gpu-handoff`](gpu-handoff) | Move a GPU between a virtual machine and the host at runtime, no reboot; rolls back when a step fails. |
+| [`vmlease`](vmlease) | Leases for virtual machines: take one for a time, a timer reclaims it. Never two machines on one GPU. |
+| [`gsched`](gsched) | Book GPU minutes and memory by priority class; jobs queue when the card is busy. |
+| [`jobq`](jobq) | One door for heavy jobs on several machines: slots, memory and time limits, a hold when it is hot. |
+| [`modelstage`](modelstage) | Roll a model file out to hosts: checksum on the far side, health check, automatic rollback. |
+| [`rigwatch`](rigwatch) | Temperature, memory and power guards, and a check for model servers that started without the GPU. Has its own simple `vm-lease` and `gpu-lease`; use `vmlease` and `gsched` when several people or agents share the machine. |
+| [`nascare`](nascare) | Care for a small ZFS storage server: heat, spin-down, disk health, error growth. |
+| [`corsair-fans`](corsair-fans) | Fans of a Corsair Commander Core that follow the CPU and GPU temperature. |
+
 ## Install
 
 Needs `virsh`, `virt-install`, `qemu-img`, `genisoimage`, `setfacl`, `ssh`/`scp`, `curl` and Python 3.

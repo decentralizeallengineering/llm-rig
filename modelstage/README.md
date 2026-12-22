@@ -2,8 +2,6 @@
 
 Safe staged rollout of local LLM model files (GGUF and similar) across a few machines, with verification and rollback. Python 3.10+, standard library only, plus `ssh` and `rsync` on the PATH.
 
-[![tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
-
 ## Why
 
 Copying a multi-gigabyte model onto a serving host by hand fails in quiet ways: a full disk, a truncated copy, a service restarted onto a broken file. modelstage copies into a staging directory, checks the hash on the far side, only then renames, keeps the old file, and only keeps a switch if the server answers.

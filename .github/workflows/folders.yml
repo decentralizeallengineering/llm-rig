@@ -1,0 +1,38 @@
+name: folders
+on: [push, pull_request]
+jobs:
+  test:
+    name: ${{ matrix.dir }} (${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {dir: gsched, os: ubuntu-latest, python: "3.10", install: "pip install pytest", test: "python -m pytest -q"}
+          - {dir: gsched, os: ubuntu-latest, python: "3.12", install: "pip install pytest", test: "python -m pytest -q"}
+          - {dir: jobq, os: ubuntu-latest, python: "3.11", install: "pip install pytest", test: "python -m pytest -q"}
+          - {dir: jobq, os: ubuntu-latest, python: "3.12", install: "pip install pytest", test: "python -m pytest -q"}
+          - {dir: vmlease, os: ubuntu-latest, python: "3.10", install: "pip install pytest", test: "python -m pytest -q"}
+          - {dir: vmlease, os: ubuntu-latest, python: "3.12", install: "pip install pytest", test: "python -m pytest -q"}
+          - {dir: gpu-handoff, os: ubuntu-latest, python: "3.10", install: "pip install . pytest", test: "gpu-handoff --help && python -m pytest -q"}
+          - {dir: gpu-handoff, os: ubuntu-latest, python: "3.11", install: "pip install . pytest", test: "gpu-handoff --help && python -m pytest -q"}
+          - {dir: gpu-handoff, os: ubuntu-latest, python: "3.12", install: "pip install . pytest", test: "gpu-handoff --help && python -m pytest -q"}
+          - {dir: rigwatch, os: ubuntu-latest, python: "3.10", install: "pip install pytest", test: "python -m pytest -q"}
+          - {dir: rigwatch, os: ubuntu-latest, python: "3.12", install: "pip install pytest", test: "python -m pytest -q"}
+          - {dir: modelstage, os: ubuntu-latest, python: "3.10", install: "pip install pytest", test: "python -m pytest -q"}
+          - {dir: modelstage, os: ubuntu-latest, python: "3.12", install: "pip install pytest", test: "python -m pytest -q"}
+          - {dir: nascare, os: ubuntu-latest, python: "3.10", install: "pip install pytest", test: "python -m pytest -q"}
+          - {dir: nascare, os: ubuntu-latest, python: "3.12", install: "pip install pytest", test: "python -m pytest -q"}
+          - {dir: corsair-fans, os: ubuntu-latest, python: "3.10", install: "pip install pytest", test: "python -m pytest -q"}
+          - {dir: corsair-fans, os: ubuntu-latest, python: "3.12", install: "pip install pytest", test: "python -m pytest -q"}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: ${{ matrix.install }}
+      - run: ${{ matrix.test }}
