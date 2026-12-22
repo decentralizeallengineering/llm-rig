@@ -1,10 +1,12 @@
-![A 16 GB graphics card booked by two jobs while two more wait in order of priority](docs/result.png)
+![llm-rig](docs/banner.webp)
 
 # llm-rig
 
 **Local model servers at home, without the fights.** Virtual machines with GPU pass-through, and the tools around them: hand-off, bookings, queues, rollout, heat.
 
-[![tests](https://github.com/decentralizeallengineering/llm-rig/actions/workflows/tests.yml/badge.svg)](https://github.com/decentralizeallengineering/llm-rig/actions) [![release](https://img.shields.io/github/v/release/decentralizeallengineering/llm-rig?color=1C2A4C)](https://github.com/decentralizeallengineering/llm-rig/releases) [![python](https://img.shields.io/badge/python-3.9%2B-1C2A4C)](https://github.com/decentralizeallengineering/llm-rig#readme) [![license](https://img.shields.io/badge/license-Apache--2.0-1C2A4C)](LICENSE)
+[![tests](https://img.shields.io/github/actions/workflow/status/decentralizeallengineering/llm-rig/tests.yml?label=tests&labelColor=000000)](https://github.com/decentralizeallengineering/llm-rig/actions) [![release](https://img.shields.io/github/v/release/decentralizeallengineering/llm-rig?color=f0dfae&labelColor=000000)](https://github.com/decentralizeallengineering/llm-rig/releases) [![python](https://img.shields.io/badge/python-3.9%2B-f0dfae?labelColor=000000)](https://github.com/decentralizeallengineering/llm-rig#readme) [![license](https://img.shields.io/badge/license-Apache--2.0-f0dfae?labelColor=000000)](LICENSE)
+
+![A 16 GB graphics card booked by two jobs while two more wait in order of priority](docs/result.png)
 
 ## How it works
 
