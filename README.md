@@ -1,12 +1,12 @@
-![llm-rig](docs/banner.webp)
+![llm-rig](docs/banner.gif)
 
 # llm-rig
 
-**Local model servers at home, without the fights.** Virtual machines with GPU pass-through, and the tools around them: hand-off, bookings, queues, rollout, heat.
+Scripts for local model servers in libvirt virtual machines with GPU pass-through, and tools for GPU booking, job queues, model rollout and temperature.
 
-[![tests](https://img.shields.io/github/actions/workflow/status/decentralizeallengineering/llm-rig/tests.yml?label=tests&labelColor=000000)](https://github.com/decentralizeallengineering/llm-rig/actions) [![release](https://img.shields.io/github/v/release/decentralizeallengineering/llm-rig?color=f0dfae&labelColor=000000)](https://github.com/decentralizeallengineering/llm-rig/releases) [![python](https://img.shields.io/badge/python-3.9%2B-f0dfae?labelColor=000000)](https://github.com/decentralizeallengineering/llm-rig#readme) [![license](https://img.shields.io/badge/license-Apache--2.0-f0dfae?labelColor=000000)](LICENSE)
+The number in the picture: `gsched` with a stand-in for the card: 16 GB, jobs of 10 and 5 GB run, jobs of 12 and 8 GB wait.
 
-![A 16 GB graphics card booked by two jobs while two more wait in order of priority](docs/result.png)
+Python 3.9+. Apache-2.0.
 
 ## How it works
 
