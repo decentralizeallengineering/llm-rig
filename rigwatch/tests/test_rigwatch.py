@@ -89,6 +89,48 @@ def test_ram_guard_dry_run_orders_vms(tmp_path):
     r = sh([os.path.join(BIN, "ram-guard")], env=env)
     assert "shutdown order: 1 model-vm 2 test-vm 4 keep-vm" in r.stdout and "WOULD virsh shutdown model-vm" in r.stdout
 
+VIRSH = """#!/bin/sh
+echo "$*" >> "$CALLS"
+case "$*" in *list*) echo build-vm; echo other-vm;; *domstate*) echo running;; esac
+"""
+
+def vm_env(tmp_path):
+    b = tmp_path / "b"; b.mkdir()
+    (b / "virsh").write_text(VIRSH); (b / "virsh").chmod(0o755)
+    (b / "vmlease").write_text(f'#!/bin/sh\nPYTHONPATH={os.path.dirname(ROOT)}/vmlease exec python3 -m vmlease "$@"\n'); (b / "vmlease").chmod(0o755)
+    (tmp_path / "vm.json").write_text('{"managed": ["build-vm"]}')
+    return {"PATH": f"{b}:{os.environ['PATH']}", "CALLS": str(tmp_path / "calls"), "RIGWATCH_STATE_DIR": str(tmp_path / "rw"),
+            "VMLEASE_STATE_DIR": str(tmp_path / "vml"), "VMLEASE_CONFIG": str(tmp_path / "vm.json"), "RIGWATCH_DRYRUN": "1",
+            "DEFAULT_LEASE_MIN": "0", "VMLEASE_HOLDER": "ann-example", "MC_RAM_AVAIL_GB": "50"}
+
+def reap_twice(tmp_path, env):
+    """The first pass gives a VM without a lease 0 minutes, the second stops it."""
+    for _ in range(2): r = sh([os.path.join(BIN, "vm-reaper")], env=env)
+    calls = tmp_path / "calls"
+    return r, [ln for ln in calls.read_text().splitlines() if ln.startswith(("shutdown", "destroy"))] if calls.exists() else []
+
+def test_vm_reaper_leaves_a_vmlease_lease_alone_until_it_ends(tmp_path):
+    env = vm_env(tmp_path)
+    assert sh(["vmlease", "take", "build-vm", "--ttl", "2h", "--why", "run"], env=env).returncode == 0
+    assert reap_twice(tmp_path, env)[1] == ["shutdown other-vm"]
+    assert sh(["vmlease", "drop", "build-vm"], env=env).returncode == 0
+    assert "shutdown build-vm" in reap_twice(tmp_path, env)[1]
+
+def test_vm_reaper_stops_nothing_when_the_lease_file_is_broken(tmp_path):
+    env = vm_env(tmp_path)
+    (tmp_path / "vml").mkdir(); (tmp_path / "vml" / "state.json").write_text("{")
+    r, stopped = reap_twice(tmp_path, env)
+    assert r.returncode == 1 and stopped == [] and "no VM stopped" in r.stdout + r.stderr
+
+def test_old_vm_lease_takes_a_vmlease_lease(tmp_path):
+    env = vm_env(tmp_path)
+    r = sh([os.path.join(BIN, "vm-lease"), "build-vm", "30", "a run"], env=env)
+    assert r.returncode == 0 and "replaced by: vmlease take build-vm" in r.stderr
+    assert "ann-example" in sh(["vmlease", "ls"], env=env).stdout
+    r = sh([os.path.join(BIN, "vm-lease"), "other-vm", "30"], env=env)  # not managed: the old lease still holds
+    assert r.returncode == 0 and "managed" in r.stderr
+    assert reap_twice(tmp_path, env)[1] == []
+
 def test_llm_gpu_check_restarts_only_when_cuda_failed(tmp_path):
     stub = tmp_path / "stubs"; stub.mkdir()
     def tool(name, body):

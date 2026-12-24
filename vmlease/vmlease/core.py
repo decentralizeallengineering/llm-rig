@@ -25,6 +25,14 @@ class Busy(LeaseError):
         LeaseError.__init__(self, msg, 3)
 
 
+def free_ram_gb():
+    with open("/proc/meminfo") as fh:
+        for line in fh:
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) / 1048576
+    raise LeaseError("cannot read the available RAM")
+
+
 def _live(lease):
     return lease is not None and lease["expires"] > now()
 
@@ -110,6 +118,10 @@ def take(cfg, vm, holder, ttl=None, why="", wait=0):
                 busy = False
                 started = False
                 if not virsh.is_running(vm):
+                    floor = cfg["min_free_ram_gb"]
+                    if floor and free_ram_gb() < floor:
+                        raise LeaseError(f"only {free_ram_gb():.1f} GB RAM available, under min_free_ram_gb {floor}: "
+                                         f"{vm} not started", 3)
                     virsh.start(vm)
                     started = True
                 _unqueue(data, vm, holder)

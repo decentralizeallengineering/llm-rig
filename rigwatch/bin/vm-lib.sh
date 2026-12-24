@@ -2,7 +2,7 @@
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/rigwatch-conf.sh"
 export LC_ALL=C LIBVIRT_DEFAULT_URI=qemu:///system
 : "${LEASE_DIR:=$RIGWATCH_STATE_DIR/vm-leases}"
-: "${RAM_REFUSE_GB:=10}"   # below this much available RAM: new VM starts/leases are refused and an alarm is logged
+: "${RAM_REFUSE_GB:=10}"   # below this much available RAM: an alarm is logged and vm-lease refuses
 : "${RAM_STOP_GB:=6}"      # below this: ram-guard cleanly shuts down the lowest-priority running VM
 vm_state() { virsh domstate "$1" 2>/dev/null | head -1; }
 ram_avail_gb() { if [ -n "${MC_RAM_AVAIL_GB:-}" ]; then echo "$MC_RAM_AVAIL_GB"; else awk '/MemAvailable/{printf "%.1f",$2/1048576}' /proc/meminfo; fi; }

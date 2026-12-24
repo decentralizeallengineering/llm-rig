@@ -17,7 +17,8 @@ cat > ~/.config/vmlease/config.json <<'JSON'
   "exclusive_groups": [["gpu-vm-1", "gpu-vm-2"]],
   "virsh_uri": "qemu:///system",
   "default_ttl": "2h",
-  "max_ttl": "24h"
+  "max_ttl": "24h",
+  "min_free_ram_gb": 10
 }
 JSON
 
@@ -44,7 +45,7 @@ vmlease reap --dry-run                                    # preview by hand
 
 | Command | Effect |
 | --- | --- |
-| `take <vm> --ttl 2h --holder NAME --why TEXT` | Start the VM if needed and record the lease. Refused (exit 3) while another holder has a live lease. `--wait [SECONDS]` queues first-come first-served instead (default 300 s; exit 4 on timeout). |
+| `take <vm> --ttl 2h --holder NAME --why TEXT` | Start the VM if needed and record the lease. Refused (exit 3) while another holder has a live lease, or when a stopped VM would start with less RAM available than `min_free_ram_gb` (default 0, no check). `--wait [SECONDS]` queues first-come first-served instead (default 300 s; exit 4 on timeout). |
 | `renew <vm> [--ttl]` | Reset your lease to a fresh TTL. |
 | `drop <vm> [--shutdown]` | Release your lease; the reaper shuts the VM down, or `--shutdown` does it now. |
 | `ls [--json]` | Holder, time left and reason for each lease. |

@@ -149,5 +149,28 @@ class GpuGroup(Base):
         self.assertEqual(self.run_cli("take", "vm-c", "--holder", "bob")[0], 0)
 
 
+class RamFloor(Base):
+    def setUp(self):
+        super().setUp()
+        path = os.environ["VMLEASE_CONFIG"]
+        with open(path, "w") as fh:
+            json.dump({"managed": self.managed, "min_free_ram_gb": 10}, fh)
+        self.cfg = core.cfgmod.load(path)
+
+    def test_low_ram_refuses_a_stopped_vm_only(self):
+        with mock.patch.object(core, "free_ram_gb", lambda: 9.5):
+            with self.assertRaises(core.LeaseError) as e:
+                core.take(self.cfg, "vm-a", "ann")
+            self.assertEqual(e.exception.code, 3)
+            self.assertEqual(self.fake.verbs("start"), [])
+            core.take(self.cfg, "vm-c", "ann")  # already running
+        with mock.patch.object(core, "free_ram_gb", lambda: 10.5):
+            core.take(self.cfg, "vm-a", "ann")
+        self.assertEqual(self.fake.verbs("start"), ["vm-a"])
+
+    def test_free_ram_is_read(self):
+        self.assertGreater(core.free_ram_gb(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

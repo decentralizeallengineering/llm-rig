@@ -1,6 +1,6 @@
 #!/bin/bash
 # ram-guard (called every 30 s from heavy-guard.sh, or run it from its own timer):
-#  available RAM < RAM_REFUSE_GB (default 10) -> alarm (vm-lease refuses new leases for stopped VMs);
+#  available RAM < RAM_REFUSE_GB (default 10) -> alarm (vmlease refuses to start stopped VMs under its min_free_ram_gb);
 #  available RAM < RAM_STOP_GB (default 6)   -> clean shutdown of the lowest-priority running VM, one at a time:
 #  rank 1 idle GPU model-server VM, 2 other VMs, 3 busy model-server VM, 4 VMs named in RAM_PROTECT_VMS (stopped last).
 # Test: MC_RAM_AVAIL_GB=5 MC_DRYRUN=1 ram-guard   (MC_VMS="a b c" overrides the running list)

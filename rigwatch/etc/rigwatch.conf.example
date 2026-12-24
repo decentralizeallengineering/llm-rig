@@ -58,7 +58,7 @@
 #DISK_FILL_GB_10MIN=15
 
 # --- VM leases and RAM
-#LEASE_DIR=                   # default <state dir>/vm-leases
+#LEASE_DIR=                   # timers of VMs without a vmlease lease, default <state dir>/vm-leases
 #DEFAULT_LEASE_MIN=30
 #SERVING_LEASE_MIN=15
 #SERVING_PORTS=8001 8002 8080

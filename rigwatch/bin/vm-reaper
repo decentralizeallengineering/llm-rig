@@ -1,9 +1,10 @@
 #!/bin/bash
-# vm-reaper (timer, 2 min): every running VM needs a lease (see vm-lease). A VM without a lease gets DEFAULT_LEASE_MIN
+# vm-reaper (timer, 2 min): every running VM needs a lease (`vmlease take`). A VM without a lease gets DEFAULT_LEASE_MIN
 # (default 30). An expired lease means a clean shutdown, then a force-stop after VM_FORCE_S (default 180 s). Each action logs an alarm.
+# A VM with a live vmlease lease is left alone. If the lease file cannot be read, nothing is stopped and an alarm is logged.
 # GPU model-server VMs (the libvirt domains named in the 4th field of gpus.conf) renew SERVING_LEASE_MIN (default 15)
 # minutes, but only while serving: established connections on SERVING_PORTS (default "8001 8002 8080") or GPU utilization above 5 %.
-case ${1-} in -h|--help) echo "usage: vm-reaper   (--help exits 2 without side effects)"; echo "Stops running VMs whose lease (vm-lease) has expired; clean shutdown first, force-stop after VM_FORCE_S seconds."; exit 2 ;; esac
+case ${1-} in -h|--help) echo "usage: vm-reaper   (--help exits 2 without side effects)"; echo "Stops running VMs whose lease (vmlease take) has expired; clean shutdown first, force-stop after VM_FORCE_S seconds."; exit 2 ;; esac
 . "$(dirname "$(readlink -f "$0")")/vm-lib.sh"
 : "${DEFAULT_LEASE_MIN:=30}"; : "${SERVING_LEASE_MIN:=15}"; : "${SERVING_PORTS:=8001 8002 8080}"
 mkdir -p "$LEASE_DIR"; now=$(date +%s); FORCE=${VM_FORCE_S:-180}
@@ -14,10 +15,19 @@ serving() {  # exit 0 if model-server VM $1 is serving
   local c u; c=$(sed -n 1p <<<"$out"); u=$(sed -n 2p <<<"$out")
   [ "${c:-0}" -gt 0 ] || [ "${u:-0}" -gt 5 ]
 }
+vmlease_state=${VMLEASE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/vmlease}/state.json
+leased=""
+if [ -e "$vmlease_state" ]; then
+  leased=$(python3 -c 'import json, sys, time
+for vm, l in json.load(open(sys.argv[1])).get("leases", {}).items():
+    if l["expires"] > time.time(): print(vm)' "$vmlease_state" 2>/dev/null) \
+    || { mc_alarm vm-reaper "cannot read $vmlease_state: no VM stopped"; exit 1; }
+fi
 running=$(virsh list --name | grep -v '^$')
 gpu_vms=$(gpu_vm_domains)
 for vm in $running; do
   f=$LEASE_DIR/$vm; sf=$LEASE_DIR/$vm.stopping
+  if grep -qxF "$vm" <<<"$leased"; then rm -f "$f" "$sf"; continue; fi
   if grep -qx "$vm" <<<"$gpu_vms" && serving "$vm"; then
     read -r cur _ < "$f" 2>/dev/null
     # never shorten an explicit longer lease

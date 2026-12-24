@@ -18,6 +18,8 @@ DEFAULTS = {
     # TTL used when --ttl is omitted, and the upper bound for any TTL.
     "default_ttl": "2h",
     "max_ttl": "24h",
+    # A stopped VM is not started while less RAM than this is available. 0 = no check.
+    "min_free_ram_gb": 0,
 }
 
 
