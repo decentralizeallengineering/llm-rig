@@ -4,4 +4,6 @@ interactive=1
 training=2
 batch=3
 # DEFAULT_CLASS=3   # roles not listed above get this class instead of being refused
+# PLAY_GPUS=4090   # cards `gsched play` takes when --gpu is not given (part of the name; default all)
+# PLAY_UNIT=game.service   # play ends when this systemd unit stops
 # GRACE_S=120       # seconds an overdue booking keeps its GPU before tick ends it

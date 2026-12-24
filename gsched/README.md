@@ -19,7 +19,7 @@ mkdir -p ~/.local/state/gsched
 cp gsched.conf.example ~/.local/state/gsched/gsched.conf   # ROLE=CLASS lines
 ```
 
-`GSCHED_DIR` moves the state directory, `GSCHED_SMI` replaces the `nvidia-smi` command. Run `gsched tick` from a timer every minute so queued bookings start and overdue ones end.
+`GSCHED_DIR` moves the state directory, `GSCHED_SMI` replaces the `nvidia-smi` command. Run `gsched tick` from a timer every minute so queued bookings start, overdue ones end and hot cards are relieved.
 `hwq` reads `HWQ_MAX_C` (refuse above this GPU temperature, default 70) and `HWQ_WAIT` (seconds to wait for airtime, default 900).
 
 ## Example
@@ -29,7 +29,11 @@ gsched book training --vram 12 --mins 90 --reason "fine-tune run"      # prints:
 gsched run batch --vram 8 --mins 30 -- python3 job.py                    # books, runs, releases
 hwq --role batch --vram 8 gpu0 nightly -- python3 job.py                 # same through pueue, group gpu0
 gsched ls; gsched release 1
+gsched play ann --gpu 0                                                  # a game: jobs on the card pause, none start
+gsched unplay ann                                                        # they go on
 ```
+
+No booking starts on a card above 75 C (`GSCHED_MAX_TAKE_C`) or without the free memory it asks for. A `run` job is stopped when its card stays at 83 C (`GSCHED_KILL_C`) for 30 s. `play` pauses `run` jobs, or stops them when less than 6 GB is free, and ends after 6 hours. Jobs that you start yourself after `book`, and `hwq` jobs, are not paused or stopped.
 
 ## Tests
 

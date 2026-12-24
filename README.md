@@ -50,7 +50,7 @@ Each folder is a separate tool with its own README and tests. Take only what you
 
 | Folder | What it does |
 |---|---|
-| [`gsched`](gsched) | Book GPU minutes and memory by priority class; jobs queue when the card is busy. |
+| [`gsched`](gsched) | Book GPU minutes and memory by priority class; jobs queue when the card is busy or hot, and pause while a person plays. |
 | [`vmlease`](vmlease) | Leases for virtual machines: take one for a time, a timer reclaims it. Never two machines on one GPU. |
 | [`jobq`](jobq) | One door for heavy jobs on several machines: slots, memory and time limits, a hold when it is hot. |
 | [`gpu-handoff`](gpu-handoff) | Move a GPU between a virtual machine and the host, no reboot; rolls back when a step fails. |
@@ -64,7 +64,6 @@ For a cluster with user accounts take [Slurm](https://slurm.schedmd.com); `gsche
 ## Limits
 
 - The tests use stand-ins. They never start a VM, a model or a card, so try `rig-up` and `gpu-handoff` on a machine you can restart.
-- `rigwatch` has its own older leases. Use `gsched` instead of its `gpu-lease`, and `vmlease` instead of its `vm-lease`. Do not enable `vm-reaper` beside `vmlease`: it does not know those leases and stops the machines.
 
 ## Tests
 

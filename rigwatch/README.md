@@ -13,11 +13,12 @@ scripts, driven by systemd timers, that notice and act. No daemons, no network s
 | `heavy-guard.sh` | Freezes `heavy.slice` when the CPU is too hot, steps GPU limits, watches NVMe and SAS drives (pauses a ZFS scrub when SAS is hot). Calls `ram-guard`. |
 | `thermal-mesh.sh` | Graded watcher for CPU, GPU, NVMe, SAS: warn, freeze, restore, ESCALATE if the action does not help. One status row per node. |
 | `hwwatch.sh` | Every-minute checks: GPU count and slowdown flags, power limit above cap, CPU, fan service, disk fill and fast fill. |
-| `vm-lease`, `vm-reaper` | Every libvirt VM needs a lease; expired VMs are shut down cleanly, then forced. Model-server VMs renew themselves while serving. Do not enable `vm-reaper` beside `vmlease`: it does not know those leases and stops the VMs. |
-| `ram-guard` | Refuses new VM leases under 10 GB free RAM; under 6 GB shuts down the lowest-priority VM. |
-| `gpu-lease` | Advisory GPU leases (`take`, `run`, `release`, `play`) that pick a cool card and stop jobs on a card that stays too hot. |
+| `vm-reaper` | Stops VMs that nobody leased: a VM without a [`vmlease`](../vmlease) lease gets 30 minutes, then a clean shutdown, then force. Model-server VMs stay up while they serve. |
+| `ram-guard` | Alarm under 10 GB free RAM; under 6 GB shuts down the lowest-priority VM. |
 | `r1-enforcer` | Logs (or kills) pytest, mutmut or stress runs started outside `heavy.slice`, so the guards can freeze them. |
 | `llm-gpu-check` | Run once at boot: restart a GPU container that started without CUDA. |
+
+`vm-lease` and `gpu-lease` are replaced by [`vmlease`](../vmlease) and [`gsched`](../gsched). The old commands forward to them for one release.
 
 ## Install
 

@@ -5,10 +5,16 @@ queued when the card is busy, and can preempt lower-class bookings that declared
   gsched book ROLE --vram GB --mins N [--gpu any|INDEX|UUID] [--wait] [--reason T] [--restartable --ckpt-cmd CMD] [--keep]
   gsched run  ROLE [same options] -- CMD...   book, run CMD in a systemd user unit with CUDA_VISIBLE_DEVICES set, release at exit
   gsched extend ID --mins N | release ID | receipt ID --outcome T [--metric M --before B --after A --outputs a,b --note N]
+  gsched play NAME [--gpu any|INDEX|UUID|NAME] [--mins 360] | unplay NAME   a person uses the card, for example for a game
   gsched ls | why ID | tick
 
 --vram 0 takes the whole card. Roles map to classes (1 = highest priority) in $GSCHED_DIR/gsched.conf, one ROLE=CLASS per line,
-plus optional DEFAULT_CLASS=N (roles not listed get it; otherwise they are refused) and GRACE_S=seconds (default 120).
+plus optional DEFAULT_CLASS=N (roles not listed get it; otherwise they are refused), GRACE_S=seconds (default 120),
+PLAY_GPUS=name,name (the cards `play` takes without --gpu; default all) and PLAY_UNIT=systemd unit (play ends when it stops).
+No booking starts on a card hotter than $GSCHED_MAX_TAKE_C (default 75), or with less free memory than it asks for (1 GB in use is
+ignored). `tick` stops
+a `run` job whose card is at $GSCHED_KILL_C (default 83) or hotter for 30 s. `play` pauses the jobs on the card, or stops them
+when less than 6 GB is free; `unplay` lets them go on.
 State lives in $GSCHED_DIR (default ~/.local/state/gsched). GPUs are read from nvidia-smi ($GSCHED_SMI overrides the command).
 Run `gsched tick` from a timer (every minute) so queued bookings start and expired ones end."""
 import argparse, fcntl, json, os, subprocess, sys, time
@@ -63,7 +69,7 @@ def conf():
         if "=" not in ln:
             continue
         k, v = (s.strip() for s in ln.split("=", 1))
-        if k.isupper() and k in ("DEFAULT_CLASS", "GRACE_S"):
+        if k.isupper() and k in ("DEFAULT_CLASS", "GRACE_S", "PLAY_GPUS", "PLAY_UNIT"):
             opt[k] = v
         elif v.isdigit():
             cls[k] = int(v)
@@ -79,11 +85,18 @@ def class_of(role):
     raise Refuse("unknown role %s (add ROLE=CLASS to gsched.conf)" % role)
 
 
+def num(p, i):
+    try:
+        return float(p[i])
+    except (IndexError, ValueError):
+        return None  # the driver does not say
+
+
 def gpus():
-    """[{idx, uuid, name, total_gb}] from nvidia-smi."""
+    """[{idx, uuid, name, total_gb, temp, used_gb}] from nvidia-smi; temp and used_gb may be None."""
     cmd = os.environ.get("GSCHED_SMI", "nvidia-smi")
     try:
-        out = subprocess.run([cmd, "--query-gpu=index,uuid,name,memory.total", "--format=csv,noheader,nounits"],
+        out = subprocess.run([cmd, "--query-gpu=index,uuid,name,memory.total,temperature.gpu,memory.used", "--format=csv,noheader,nounits"],
                              capture_output=True, text=True, timeout=15).stdout
     except (OSError, subprocess.TimeoutExpired):
         return []
@@ -91,7 +104,8 @@ def gpus():
     for ln in out.splitlines():
         p = [x.strip() for x in ln.split(",")]
         if len(p) >= 4 and p[0].isdigit():
-            res.append({"idx": int(p[0]), "uuid": p[1], "name": p[2], "total_gb": float(p[3]) / 1024.0})
+            res.append({"idx": int(p[0]), "uuid": p[1], "name": p[2], "total_gb": float(p[3]) / 1024.0, "temp": num(p, 4),
+                        "used_gb": None if num(p, 5) is None else num(p, 5) / 1024.0})
     return res
 
 
@@ -129,6 +143,10 @@ def write_receipt(rec):
         f.write(json.dumps(rec) + "\n")
 
 
+def signal_unit(b, sig):
+    subprocess.run([systemctl(), "--user", "kill", "--signal=" + sig, b["unit"]], capture_output=True)
+
+
 def stop_unit(b):
     if b.get("unit"):
         subprocess.run([systemctl(), "--user", "stop", b["unit"]], capture_output=True)
@@ -138,14 +156,24 @@ def need_gb(b, g):
     return g["total_gb"] if not b["vram"] else b["vram"]
 
 
+def closed(g, st):
+    """A card that takes no new booking: a person plays on it, or it is too hot."""
+    hot = g["temp"] is not None and g["temp"] > float(os.environ.get("GSCHED_MAX_TAKE_C", 75))
+    return hot or any(p["uuid"] == g["uuid"] for p in st.get("play", {}).values())
+
+
 def fits(b, g, st):
     used = sum(need_gb(x, g) for x in st["b"].values() if x["state"] == "active" and x.get("gpu") == g["idx"] and not x.get("keep"))
+    # Memory in use outside gsched counts too, less 1 GB for a desktop, except beside a --keep server, whose memory is not planned.
+    if b["vram"] and g["used_gb"] is not None and not any(x.get("keep") for x in st["b"].values() if x["state"] == "active"):
+        used = max(used, g["used_gb"] - 1)
     return used + need_gb(b, g) <= g["total_gb"] + 1e-6
 
 
 def candidates(b, gs):
     want = str(b["gpu_pref"])
-    return [g for g in gs if want == "any" or want == str(g["idx"]) or want == g["uuid"]]
+    return [g for g in gs if want == "any" or want == str(g["idx"]) or want == g["uuid"]
+            or (not want.isdigit() and want.lower() in g["name"].lower())]
 
 
 def activate(b, g):
@@ -157,7 +185,7 @@ def try_place(b, st, gs):
         b.update(state="active", gpu=None, uuid=None, start=now(), expires=now() + b["mins"] * 60)
         return True
     for g in candidates(b, gs):
-        if fits(b, g, st):
+        if not closed(g, st) and fits(b, g, st):
             activate(b, g)
             return True
     return False
@@ -166,6 +194,8 @@ def try_place(b, st, gs):
 def preempt_for(b, st, gs):
     """Free a card for b by stopping lower-class restartable bookings (checkpoint first). Returns True if b could be placed."""
     for g in candidates(b, gs):
+        if closed(g, st):
+            continue
         victims = sorted((x for x in st["b"].values() if x["state"] == "active" and x.get("gpu") == g["idx"] and not x.get("keep")),
                          key=lambda x: (-x["cls"], -x["id"]))
         freed = []
@@ -186,19 +216,98 @@ def preempt_for(b, st, gs):
     return False
 
 
+def end(b, outcome):
+    b["state"] = "ended"
+    b["outcome"] = outcome
+    stop_unit(b)
+    write_receipt({"id": b["id"], "role": b["role"], "outcome": outcome, "ts": now()})
+
+
+def stop_hot(st, gs):
+    limit, secs = float(os.environ.get("GSCHED_KILL_C", 83)), float(os.environ.get("GSCHED_HOT_S", 30))
+    temp = {g["idx"]: g["temp"] for g in gs}
+    for b in st["b"].values():
+        if b["state"] != "active" or not b.get("unit") or (temp.get(b.get("gpu")) or 0) < limit:
+            b.pop("hot_since", None)
+        elif now() - b.setdefault("hot_since", now()) >= secs:
+            end(b, "stopped: card at %.0f C" % temp[b["gpu"]])
+
+
+def play_over(p):
+    unit = conf()[1].get("PLAY_UNIT")
+    if now() >= p["expires"]:
+        return True
+    return bool(unit) and now() - p["start"] >= 120 and subprocess.run([systemctl(), "is-active", "--quiet", unit]).returncode != 0
+
+
+def own_unit(b):
+    try:
+        with open("/proc/self/cgroup") as f:
+            return b["unit"] + ".service" in f.read()
+    except OSError:
+        return False
+
+
+def apply_play(st, gs):
+    """Pause or stop the jobs on cards a person plays on; let paused jobs go on when the card is free again."""
+    plays = st.setdefault("play", {})
+    for k in [k for k, p in plays.items() if play_over(p)]:
+        del plays[k]
+    busy = {p["uuid"] for p in plays.values()}
+    free = {g["uuid"]: g["total_gb"] - g["used_gb"] for g in gs if g["used_gb"] is not None}
+    for b in st["b"].values():
+        if b["state"] != "active" or not b.get("unit"):
+            continue
+        if b.get("uuid") in busy and not b.get("paused") and not own_unit(b):
+            if free.get(b["uuid"], 6) >= 6:
+                signal_unit(b, "SIGSTOP")
+                b["paused"] = True
+            else:
+                end(b, "stopped for play")
+        elif b.get("paused") and b.get("uuid") not in busy:
+            signal_unit(b, "SIGCONT")
+            b["paused"] = False
+
+
+def play(name, gpu, mins):
+    gs = gpus()
+    only = [x.strip().lower() for x in conf()[1].get("PLAY_GPUS", "").split(",") if x.strip()]
+    cards = [g for g in candidates({"gpu_pref": gpu}, gs) if gpu != "any" or not only or any(x in g["name"].lower() for x in only)]
+    if not cards:
+        raise Refuse("no GPU matches --gpu %s" % gpu)
+    with Lock():
+        st = db()
+        for g in cards:
+            st.setdefault("play", {})["%s:%s" % (name, g["uuid"])] = {
+                "name": name, "uuid": g["uuid"], "gpu": g["idx"], "start": now(), "expires": now() + mins * 60}
+        apply_play(st, gs)
+        save(st)
+    return "play %s on gpu %s" % (name, ", ".join(str(g["idx"]) for g in cards))
+
+
+def unplay(name):
+    with Lock():
+        st = db()
+        mine = [k for k, p in st.get("play", {}).items() if p["name"] == name]
+        for k in mine:
+            del st["play"][k]
+        save(st)
+    tick()
+    return "unplay %s: %d card(s) free" % (name, len(mine))
+
+
 def tick():
-    """Expire overdue bookings, then place queued ones in (class, id) order, preempting restartable lower classes."""
+    """End play that is over, stop jobs on hot cards, expire overdue bookings, then place queued ones in (class, id) order, preempting restartable lower classes."""
     gs = gpus()
     with Lock():
         st = db()
         cls_opt = conf()[1]
         grace = float(os.environ.get("GSCHED_GRACE") or cls_opt.get("GRACE_S", 120))
+        apply_play(st, gs)
+        stop_hot(st, gs)
         for b in st["b"].values():
             if b["state"] == "active" and b["expires"] + grace <= now():
-                b["state"] = "ended"
-                b["outcome"] = "expired"
-                stop_unit(b)
-                write_receipt({"id": b["id"], "role": b["role"], "outcome": "expired", "ts": now()})
+                end(b, "expired")
         for b in sorted((x for x in st["b"].values() if x["state"] == "queued"), key=lambda x: (x["cls"], x["id"])):
             if not try_place(b, st, gs):
                 preempt_for(b, st, gs)
@@ -306,6 +415,11 @@ def main(argv=None):
     c.add_argument("--after")
     c.add_argument("--outputs", default="")
     c.add_argument("--note", default="")
+    p = sp.add_parser("play")
+    p.add_argument("name")
+    p.add_argument("--gpu", default="any")
+    p.add_argument("--mins", type=int, default=360)
+    sp.add_parser("unplay").add_argument("name")
     sp.add_parser("ls")
     sp.add_parser("why").add_argument("id", type=int)
     sp.add_parser("tick")
@@ -323,7 +437,9 @@ def main(argv=None):
                 raise Refuse("no command given after --")
             msg, b = book(n.role, n.reason, n.purpose, n.mins, n.vram, n.gpu, n.wait, n.restartable, n.ckpt_cmd)
             print(msg)
-            if b["state"] != "active":
+            if b["state"] != "active":  # nobody would run it later: leave no booking behind
+                release(b["id"], "not started")
+                print("not started: the card is busy; use --wait", file=sys.stderr)
                 return 3
             unit = "gjob-%s-%d" % (b["role"], b["id"])
             set_unit(b["id"], unit, cmd)
@@ -344,10 +460,17 @@ def main(argv=None):
             print(release(n.id))
         elif n.cmd == "receipt":
             print(receipt(n.id, n.outcome, n.metric, n.before, n.after, [x for x in n.outputs.split(",") if x], n.note))
+        elif n.cmd == "play":
+            print(play(n.name, n.gpu, n.mins))
+        elif n.cmd == "unplay":
+            print(unplay(n.name))
         elif n.cmd == "ls":
-            for x in db()["b"].values():
+            st = db()
+            for x in st.get("play", {}).values():
+                print("play\tactive\t%s\t-\tgpu=%s\tuntil %s" % (x["name"], x["gpu"], time.strftime("%H:%M", time.localtime(x["expires"]))))
+            for x in st["b"].values():
                 if x["state"] != "ended":
-                    print("%s\t%s\t%s\tc%s\tgpu=%s\t%s" % (x["id"], x["state"], x["role"], x["cls"], x.get("gpu", "-"), x["reason"]))
+                    print("%s\t%s\t%s\tc%s\tgpu=%s\t%s" % (x["id"], "paused" if x.get("paused") else x["state"], x["role"], x["cls"], x.get("gpu", "-"), x["reason"]))
         elif n.cmd == "why":
             print(get(db(), n.id))
             for r in receipts():
