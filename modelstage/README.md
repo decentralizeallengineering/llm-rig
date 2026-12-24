@@ -73,4 +73,4 @@ python3 -m pytest -q
 
 ## License
 
-Apache-2.0. See `LICENSE` and `NOTICE`. This project does not accept outside contributions; see `CONTRIBUTING.md`.
+Apache-2.0. See `LICENSE` and `NOTICE`.
