@@ -65,6 +65,12 @@ For a cluster with user accounts take [Slurm](https://slurm.schedmd.com); `gsche
 
 - The tests use stand-ins. They never start a VM, a model or a card, so try `rig-up` and `gpu-handoff` on a machine you can restart.
 
+## Remove
+
+`rig-down` stops the VMs. Delete each with `virsh -c qemu:///system undefine NAME`, for example `gpu0`. Then delete `~/llm-rig` (disks, models and the ssh key), `~/.config/llm-rig` and the clone.
+
+A tool with a timer or service: first `systemctl --user disable --now NAME.timer`, then delete its unit files, its scripts and its folders under `~/.config` and `~/.local/state`. Remove `gsched`, `jobq` and `vmlease` only when nobody holds a booking: `gsched ls`, `jobq ls`, `vmlease ls`.
+
 ## Tests
 
 `sh tests/smoke.sh` checks every script in `bin/` and runs `qask` and `tps.py` against a local stand-in server.
