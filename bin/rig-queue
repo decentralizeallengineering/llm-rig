@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
 """rig-queue [--once] [-h]: file-based work queue for a model running in a sandbox VM.
 A task is $RIG_HOME/queue/inbox/NAME.md. Lines 'FILES: /abs/path' are copied into the VM work dir first.
 The model replies with one JSON object per turn: {"tool":"shell|read|write|done",...}; every tool runs inside the VM over ssh.

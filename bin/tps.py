@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
 """tps.py [-h] [NAME=URL ...]: send one short prompt to each OpenAI-compatible endpoint and print tokens/s.
 With no arguments the single endpoint $RIG_DRIVER (default http://127.0.0.1:8001) is checked.
 Env: RIG_MODEL_NAME (default "local"). Exit status is 1 if any endpoint fails."""

@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
 """qask [-h] QUESTION...: one-shot question to a local OpenAI-compatible model server.
 Reads stdin when no question is given. Env: RIG_DRIVER (base URL, default http://127.0.0.1:8001),
 RIG_MODEL_NAME (default "local"), N (max tokens, default 800)."""
